@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -24,7 +24,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Pages (auto enable)
+      - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
@@ -35,6 +35,17 @@ jobs:
           curl -fsSL -o _site/index.html "https://cdn.jsdelivr.net/gh/Hwescon/christmas-tree-v17.6@main/index.html"
           touch _site/.nojekyll
           ls -la _site
+
+      - name: Publish HTML into main branch
+        run: |
+          cp _site/index.html ./index.html
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html .nojekyll
+          git diff --cached --quiet || git commit -m "Publish christmas-tree-v17.6 index.html"
+          git pull --rebase || true
+          git push || true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
