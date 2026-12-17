@@ -50,17 +50,45 @@ jobs:
 
       - name: Prepare photos
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p _site/photos
+          status=""
+          ok=0
           count=$(ls photos/photo-*.jpg 2>/dev/null | wc -l)
           if [ "$count" -ge 11 ]; then
             cp photos/photo-*.jpg _site/photos/
+            ok=11
             echo "using $count photos already committed in repo"
           else
             for i in $(seq 1 11); do
               n=$(printf "%02d" "$i")
-              curl -fsSL --retry 3 --retry-delay 2 --max-time 60 -o "_site/photos/photo-$n.jpg" "https://xmas-790580173-71a9.loca.lt/photo-$n.jpg"
+              code=$(curl -sSL --retry 2 --retry-delay 2 --max-time 90 -o "_site/photos/photo-$n.jpg" -w "%{http_code}" "https://vkj5sj-ip-59-175-200-54.tunnelmole.net/photo-$n.jpg" || echo "000")
+              status="$status$n:$code "
+              if [ "$code" = "200" ] && [ -s "_site/photos/photo-$n.jpg" ]; then ok=$((ok+1)); fi
             done
+            echo "tmole -> $status ok=$ok"
+            if [ "$ok" -lt 11 ]; then
+              for i in $(seq 1 11); do
+                n=$(printf "%02d" "$i")
+                if [ -s "_site/photos/photo-$n.jpg" ] && [ "$(head -c 2 "_site/photos/photo-$n.jpg" | od -An -tx1 | tr -d ' \n')" = "ffd8" ]; then continue; fi
+                code=$(curl -sSL --retry 1 --retry-delay 2 --max-time 30 -o "_site/photos/photo-$n.jpg" -w "%{http_code}" "https://xmas-790580173-71a9.loca.lt/photo-$n.jpg" || echo "000")
+                status="$status lt$n:$code "
+              done
+            fi
+            ok=0
+            for i in $(seq 1 11); do
+              n=$(printf "%02d" "$i")
+              if [ -s "_site/photos/photo-$n.jpg" ] && [ "$(head -c 2 "_site/photos/photo-$n.jpg" | od -An -tx1 | tr -d ' \n')" = "ffd8" ]; then ok=$((ok+1)); else rm -f "_site/photos/photo-$n.jpg"; fi
+            done
+          fi
+          echo "RESULT ok=$ok status=$status"
+          if [ "$ok" -lt 11 ]; then
+            echo "RESULT ok=$ok status=$status" > photo-fetch-status.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -f photo-fetch-status.txt
+            git diff --cached --quiet || { git commit -m "Record photo fetch diagnostics" || true; git push || true; }
+            exit 1
           fi
           touch _site/.nojekyll
           ls -la _site/photos
