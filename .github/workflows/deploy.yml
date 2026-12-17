@@ -29,38 +29,47 @@ jobs:
         with:
           enablement: true
 
-      - name: Prepare site (upstream HTML + MediaPipe assets + photos)
+      - name: Fetch upstream HTML
+        run: curl -fsSL --retry 2 -o raw.html "https://cdn.jsdelivr.net/gh/Hwescon/christmas-tree-v17.6@main/index.html"
+
+      - name: Build index.html (patch + preset photos)
+        env:
+          PHOTO_COUNT: "11"
+        run: node build.mjs raw.html _site
+
+      - name: Fetch MediaPipe model (local)
+        run: |
+          mkdir -p _site/wasm _site/photos
+          curl -fsSL --retry 2 -o _site/hand_landmarker.task "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+
+      - name: Fetch MediaPipe wasm (local)
+        run: |
+          for f in vision_wasm_internal.js vision_wasm_internal.wasm vision_wasm_nosimd_internal.js vision_wasm_nosimd_internal.wasm; do
+            curl -fsSL --retry 2 -o "_site/wasm/$f" "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm/$f"
+          done
+
+      - name: Fetch photos
         run: |
           set -euo pipefail
-          mkdir -p _site/wasm _site/photos
-          curl -fsSL -o raw.html "https://cdn.jsdelivr.net/gh/Hwescon/christmas-tree-v17.6@main/index.html"
-          PHOTO_COUNT=11 node build.mjs raw.html _site
-          curl -fsSL -o _site/hand_landmarker.task "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
-          for f in vision_wasm_internal.js vision_wasm_internal.wasm vision_wasm_nosimd_internal.js vision_wasm_nosimd_internal.wasm; do
-            curl -fsSL -o "_site/wasm/$f" "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm/$f"
-          done
-          PHOTO_URLS=(
-            "https://aka.doubaocdn.com/s/VqrHV1MU2d"
-            "https://aka.doubaocdn.com/s/7lfKGnVXjL"
-            "https://aka.doubaocdn.com/s/GziKCwRWMI"
-            "https://aka.doubaocdn.com/s/VVCJZRt1qP"
-            "https://aka.doubaocdn.com/s/YZ0WpFaVLG"
-            "https://aka.doubaocdn.com/s/eFUKhBK6r8"
-            "https://aka.doubaocdn.com/s/UBa0GpMOSs"
-            "https://aka.doubaocdn.com/s/3BRDOFIbnz"
-            "https://aka.doubaocdn.com/s/ylNrw75qbb"
-            "https://aka.doubaocdn.com/s/ObNZmobLFL"
-            "https://aka.doubaocdn.com/s/xAgJpDfsCJ"
-          )
+          mkdir -p _site/photos
+          PHOTOS="https://aka.doubaocdn.com/s/VqrHV1MU2d https://aka.doubaocdn.com/s/7lfKGnVXjL https://aka.doubaocdn.com/s/GziKCwRWMI https://aka.doubaocdn.com/s/VVCJZRt1qP https://aka.doubaocdn.com/s/YZ0WpFaVLG https://aka.doubaocdn.com/s/eFUKhBK6r8 https://aka.doubaocdn.com/s/UBa0GpMOSs https://aka.doubaocdn.com/s/3BRDOFIbnz https://aka.doubaocdn.com/s/ylNrw75qbb https://aka.doubaocdn.com/s/ObNZmobLFL https://aka.doubaocdn.com/s/xAgJpDfsCJ"
           i=0
-          for u in "${PHOTO_URLS[@]}"; do
+          for u in $PHOTOS; do
             i=$((i+1))
             n=$(printf "%02d" "$i")
-            curl -fsSL -o "/tmp/photo-$n.src" "$u"
-            ffmpeg -y -loglevel error -i "/tmp/photo-$n.src" -vf "scale=1000:1000:force_original_aspect_ratio=decrease:force_divisible_by=2" -q:v 3 "_site/photos/photo-$n.jpg"
+            curl -fsSL --retry 2 --retry-delay 2 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" -e "https://www.doubao.com/" -o "/tmp/photo-$n.src" "$u"
+          done
+          ls -la /tmp/photo-*.src
+
+      - name: Convert photos to JPEG
+        run: |
+          set -euo pipefail
+          for f in /tmp/photo-*.src; do
+            n=$(basename "$f" .src | sed 's/photo-//')
+            ffmpeg -y -loglevel error -i "$f" -vf "scale=1000:1000:force_original_aspect_ratio=decrease:force_divisible_by=2" -q:v 3 "_site/photos/photo-$n.jpg"
           done
           touch _site/.nojekyll
-          ls -la _site _site/photos _site/wasm
+          ls -la _site _site/photos
 
       - name: Publish site files into main branch
         run: |
