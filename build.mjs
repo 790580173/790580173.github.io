@@ -31,6 +31,21 @@ for (const [from, to] of replacements) {
   html = html.split(from).join(to);
 }
 
+// Embed preset photos on the tree (served from ./photos/photo-NN.jpg)
+const photoCount = parseInt(process.env.PHOTO_COUNT || '0', 10);
+if (photoCount > 0) {
+  const marker = "createPhotoTexture(c.toDataURL(),'default');}";
+  if (!html.includes(marker)) {
+    console.error('photo marker not found in upstream html');
+    process.exit(3);
+  }
+  const calls = Array.from({ length: photoCount }, (_, i) => {
+    const n = String(i + 1).padStart(2, '0');
+    return `createPhotoTexture('./photos/photo-${n}.jpg','preset-${n}');`;
+  }).join('');
+  html = html.split(marker).join(calls + '}');
+}
+
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(outDir + '/index.html', html);
-console.log('built index.html, length=' + html.length);
+console.log('built index.html, length=' + html.length + ', photos=' + photoCount);
