@@ -21,11 +21,19 @@ const replacements = [
     "} catch (e) { console.warn('hand model failed', e); }",
     "} catch (e) { console.warn('hand model failed', e); window.__modelError = String((e && e.message) || e); const gh = document.getElementById('gesture-hint'); if (gh) gh.innerText = '手势模型加载失败：' + window.__modelError; }",
   ],
+  [
+    '<h1 id="display-line1" class="title-line">Merry</h1><h1 id="display-line2" class="title-line">Christmas</h1>',
+    '<h1 id="display-line1" class="title-line">我和琪琪宝宝的</h1><h1 id="display-line2" class="title-line">圣诞树</h1>',
+  ],
+  [
+    'document.getElementById(\'input-line1\').value="Merry"; document.getElementById(\'input-line2\').value="Christmas"; applyTextConfig("style1","Merry","Christmas",100,"#fceea7");',
+    'document.getElementById(\'input-line1\').value="我和琪琪宝宝的"; document.getElementById(\'input-line2\').value="圣诞树"; applyTextConfig("style1","我和琪琪宝宝的","圣诞树",100,"#fceea7");',
+  ],
 ];
 
 for (const [from, to] of replacements) {
   if (!html.includes(from)) {
-    console.error('pattern not found in upstream html: ' + from);
+    console.error('pattern not found in upstream html: ' + from.slice(0, 80));
     process.exit(2);
   }
   html = html.split(from).join(to);
