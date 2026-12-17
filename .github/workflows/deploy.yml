@@ -59,7 +59,7 @@ jobs:
           else
             for i in $(seq 1 11); do
               n=$(printf "%02d" "$i")
-              curl -fsSL --retry 3 --retry-delay 2 --max-time 120 -o "_site/photos/photo-$n.jpg" "https://lucky-mails-attend.loca.lt/photo-$n.jpg"
+              curl -fsSL --retry 3 --retry-delay 2 --max-time 60 -o "_site/photos/photo-$n.jpg" "https://xmas-790580173-71a9.loca.lt/photo-$n.jpg"
             done
           fi
           touch _site/.nojekyll
